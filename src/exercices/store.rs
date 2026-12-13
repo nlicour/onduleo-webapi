@@ -1,7 +1,9 @@
 use std::collections::HashMap;
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 
-use crate::models::{Exercice, ExerciceUpdate};
+use super::models::{Exercice, ExerciceUpdate};
+
+pub type ExerciceState = Arc<ExerciceStore>;
 
 #[derive(Default)]
 pub struct ExerciceStore {

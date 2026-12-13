@@ -1,4 +1,4 @@
-use crate::models::{Categorie, Discipline, Exercice, Niveau};
+use super::models::{Categorie, Discipline, Exercice, Niveau};
 
 /// Mock exercices — swimming domain, covering all disciplines, categories and levels.
 pub fn mock_exercices() -> Vec<Exercice> {
