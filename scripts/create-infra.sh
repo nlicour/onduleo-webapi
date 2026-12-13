@@ -56,6 +56,7 @@ if az containerapp show --name "$APP_NAME" --resource-group "$RG" --query name -
         --name "$APP_NAME" --resource-group "$RG" \
         --image "$IMAGE" \
         --set-env-vars "AUTH_MODE=managed_identity" \
+        --set-env-vars "RUST_LOG=onduleowebapi=debug,tower_http=warn" \
         --output none
 else
     az containerapp create \
@@ -64,6 +65,7 @@ else
         --image "$IMAGE" \
         --target-port 3000 \
         --ingress external \
+        # --min-replicas 1 --max-replicas 3 \
         --registry-server "$ACR_LOGIN_SERVER" \
         --registry-identity system \
         --system-assigned \

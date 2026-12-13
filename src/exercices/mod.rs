@@ -24,7 +24,7 @@ pub struct ExerciceAppState {
 pub fn init() -> ExerciceState {
     let store = ExerciceStore::new();
     let count = store.seed(seed::mock_exercices());
-    println!("Seeded {} mock exercices", count);
+    tracing::info!(count, "seeded mock exercices");
     Arc::new(store)
 }
 

@@ -7,6 +7,12 @@ use axum::{
 use super::models::{Categorie, Discipline, Exercice, ExerciceCreate, ExerciceUpdate, Niveau};
 use super::ExerciceAppState;
 
+/// Logue l'erreur réelle puis renvoie 500 (évite les 500 muets dans les logs).
+fn internal<E: std::fmt::Display>(e: E) -> StatusCode {
+    tracing::error!(error = %e, "erreur interne");
+    StatusCode::INTERNAL_SERVER_ERROR
+}
+
 /// GET /exercices — list all exercices from the database
 pub async fn list_exercices(
     State(state): State<ExerciceAppState>,
@@ -15,7 +21,7 @@ pub async fn list_exercices(
         .db
         .get()
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(internal)?;
 
     let stream = client
         .query(
@@ -26,18 +32,18 @@ pub async fn list_exercices(
             &[],
         )
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(internal)?;
 
     let rows = stream
         .into_first_result()
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(internal)?;
 
     let exercices = rows
         .iter()
         .map(row_to_exercice)
         .collect::<Result<Vec<_>, _>>()
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(internal)?;
 
     Ok(Json(exercices))
 }
@@ -51,7 +57,7 @@ pub async fn get_exercice(
         .db
         .get()
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(internal)?;
 
     let stream = client
         .query(
@@ -62,17 +68,17 @@ pub async fn get_exercice(
             &[&code],
         )
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(internal)?;
 
     let row = stream
         .into_first_result()
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .map_err(internal)?
         .into_iter()
         .next()
         .ok_or(StatusCode::NOT_FOUND)?;
 
-    let exercice = row_to_exercice(&row).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let exercice = row_to_exercice(&row).map_err(internal)?;
     Ok(Json(exercice))
 }
 

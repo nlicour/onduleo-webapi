@@ -12,7 +12,7 @@ pub use store::{SessionState, SessionStore};
 pub fn init() -> SessionState {
     let store = SessionStore::new();
     let count = store.seed(seed::mock_sessions());
-    println!("Seeded {} mock sessions", count);
+    tracing::info!(count, "seeded mock sessions");
 
     Arc::new(store)
 }

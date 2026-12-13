@@ -6,7 +6,7 @@ use tokio::net::TcpStream;
 use tokio_util::compat::{Compat, TokioAsyncWriteCompatExt};
 
 /// Azure AD scope for Azure SQL Database.
-const SQL_SCOPE: &str = "https://database.windows.net/.default";
+pub const SQL_SCOPE: &str = "https://database.windows.net/.default";
 
 /// AAD tokens typically live 60–90 min. Recycle pooled connections at 50 min
 /// so a connection never outlives its token.
@@ -22,11 +22,8 @@ pub struct TiberiusManager {
     config_template: Config,
 }
 
-impl bb8::ManageConnection for TiberiusManager {
-    type Connection = PooledClient;
-    type Error = DbError;
-
-    async fn connect(&self) -> Result<Self::Connection, Self::Error> {
+impl TiberiusManager {
+    async fn connect_inner(&self) -> Result<PooledClient, DbError> {
         let token = self.credential.get_token(&[SQL_SCOPE], None).await?;
 
         let mut config = self.config_template.clone();
@@ -37,6 +34,25 @@ impl bb8::ManageConnection for TiberiusManager {
 
         let client = Client::connect(config, tcp.compat_write()).await?;
         Ok(client)
+    }
+}
+
+impl bb8::ManageConnection for TiberiusManager {
+    type Connection = PooledClient;
+    type Error = DbError;
+
+    async fn connect(&self) -> Result<Self::Connection, Self::Error> {
+        match self.connect_inner().await {
+            Ok(client) => Ok(client),
+            Err(e) => {
+                tracing::error!(
+                    error = %e,
+                    addr = ?self.config_template.get_addr(),
+                    "échec d'établissement de connexion Azure SQL (token AAD, réseau ou handshake TDS)"
+                );
+                Err(e)
+            }
+        }
     }
 
     async fn is_valid(&self, conn: &mut Self::Connection) -> Result<(), Self::Error> {
@@ -72,6 +88,7 @@ impl DbState {
         let pool = bb8::Pool::builder()
             .max_size(10)
             .max_lifetime(Some(MAX_LIFETIME))
+            .connection_timeout(Duration::from_secs(10))
             .build(manager)
             .await?;
 
@@ -81,8 +98,16 @@ impl DbState {
     /// Get a pooled connection. Cheap when a healthy connection is available.
     pub async fn get(&self) -> Result<bb8::PooledConnection<'_, TiberiusManager>, DbError> {
         self.pool.get().await.map_err(|e| match e {
-            bb8::RunError::TimedOut => "pool connection timeout".into(),
-            bb8::RunError::User(err) => err,
+            bb8::RunError::TimedOut => {
+                tracing::error!(
+                    "pool bb8 : délai de 10s dépassé — pool saturé (max 10) ou établissement de connexion bloqué"
+                );
+                "pool connection timeout".into()
+            }
+            bb8::RunError::User(err) => {
+                tracing::error!(error = %err, "la connexion à Azure SQL a échoué");
+                err
+            }
         })
     }
 }
