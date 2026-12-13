@@ -13,6 +13,12 @@ tower-http = { version = "0.6", features = ["cors"] }
 azure_identity = "1.1.0-beta.2"
 azure_core = "1.2.0-beta.2"
 tiberius = { version = "0.13.0", default-features = false, features = ["tds80", "winauth", "rustls"] }
+bb8 = "0.9"
 
 [build-dependencies]
 syn = { version = "2", features = ["extra-traits"] }
+
+[profile.release]
+lto = "thin"
+strip = true
+codegen-units = 1

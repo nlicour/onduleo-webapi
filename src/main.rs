@@ -3,7 +3,8 @@ mod exercices;
 mod sessions;
 
 use axum::{Router, routing::get};
-use azure_identity::DeveloperToolsCredential;
+use azure_core::credentials::TokenCredential;
+use azure_identity::{DeveloperToolsCredential, ManagedIdentityCredential};
 use db::{AppState, DbState};
 use std::sync::Arc;
 use tiberius::Config;
@@ -12,7 +13,15 @@ use tower_http::cors::CorsLayer;
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     // --- Build DB state once at startup ---
-    let credential = DeveloperToolsCredential::new(None)?;
+    // En local: az login / azd. Sur Azure Container Apps: managed identity
+    // (détectée via IDENTITY_ENDPOINT, ou forcée avec AUTH_MODE=managed_identity).
+    let use_managed_identity = std::env::var("AUTH_MODE").as_deref() == Ok("managed_identity")
+        || std::env::var_os("IDENTITY_ENDPOINT").is_some();
+    let credential: Arc<dyn TokenCredential> = if use_managed_identity {
+        ManagedIdentityCredential::new(None)?
+    } else {
+        DeveloperToolsCredential::new(None)?
+    };
 
     let mut config_template = Config::new();
     config_template.host("sql-nova-p-data.database.windows.net");
@@ -20,11 +29,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     config_template.database("db-nova-p-data");
     // NOTE: no authentication set here — a fresh token is attached per connection
 
-    let db_state: AppState = Arc::new(DbState::new(credential, config_template));
+    let db_state: AppState = Arc::new(DbState::new(credential, config_template).await?);
 
     // Optional: verify connectivity at startup
     {
-        let mut client = db_state.connect().await?;
+        let mut client = db_state.get().await?;
         let stream = client
             .query("SELECT @@VERSION, SYSDATETIME()", &[])
             .await?;
@@ -37,6 +46,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
     let app = Router::new()
         .route("/", get(|| async { "Onduleo API — see /exercices" }))
+        .route("/healthz", get(|| async { "ok" }))
         .merge(exercices::router(exercices::init(), db_state.clone()))
         .merge(sessions::router(sessions::init()))
         .layer(CorsLayer::permissive());

@@ -13,7 +13,7 @@ pub async fn list_exercices(
 ) -> Result<Json<Vec<Exercice>>, StatusCode> {
     let mut client = state
         .db
-        .connect()
+        .get()
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -49,7 +49,7 @@ pub async fn get_exercice(
 ) -> Result<Json<Exercice>, StatusCode> {
     let mut client = state
         .db
-        .connect()
+        .get()
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
