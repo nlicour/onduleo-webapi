@@ -9,7 +9,16 @@ use axum::{
 };
 use std::sync::Arc;
 
+use crate::db::AppState;
+
 pub use store::{ExerciceState, ExerciceStore};
+
+/// Combined state for the exercices module: in-memory store + DB access.
+#[derive(Clone)]
+pub struct ExerciceAppState {
+    pub store: ExerciceState,
+    pub db: AppState,
+}
 
 /// Create the store, seed it with mock data, and wrap it in shared state.
 pub fn init() -> ExerciceState {
@@ -20,7 +29,8 @@ pub fn init() -> ExerciceState {
 }
 
 /// Build the router for all /exercices routes.
-pub fn router(state: ExerciceState) -> Router {
+pub fn router(store: ExerciceState, db: AppState) -> Router {
+    let state = ExerciceAppState { store, db };
     Router::new()
         .route("/exercices", get(handlers::list_exercices))
         .route("/exercices", post(handlers::create_exercice))

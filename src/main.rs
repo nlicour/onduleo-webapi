@@ -37,13 +37,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
     let app = Router::new()
         .route("/", get(|| async { "Onduleo API — see /exercices" }))
-        .merge(exercices::router(exercices::init()))
+        .merge(exercices::router(exercices::init(), db_state.clone()))
         .merge(sessions::router(sessions::init()))
         .layer(CorsLayer::permissive());
-    // NOTE: db_state is available here — pass it into module routers
-    // (e.g. exercices::router(state, db_state.clone())) when handlers
-    // need DB access. Top-level .with_state() can't be used because
-    // the merged routers already resolved their own state.
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
     println!("Listening on http://0.0.0.0:3000");
